@@ -98,7 +98,7 @@ function addExpense(item, amount) {
   try {
     const sheet = getSpreadsheet().getSheetByName('Expenses');
     const date = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss');
-    sheet.appendRow([date, item, amount, '支出', '']);
+    sheet.appendRow(["'" + date, item, amount, '支出', '']);
     return `✅ Expense recorded: **${item}** $${amount}`;
   } catch (e) {
     return `❌ Write failed: ${e.message}`;
@@ -180,8 +180,10 @@ function getSummary(monthParam) {
 
     if (monthParam !== null && monthParam !== undefined) {
       targetMonth = parseInt(monthParam);
-      // 若指定月份大於現在月份，視為上一年
-      if (targetMonth > now.getMonth() + 1) targetYear--;
+      // 只有在年初（1~3月）指定較大月份（如 11、12 月），才視為上一年
+      if (targetMonth > now.getMonth() + 1 && (now.getMonth() + 1) <= 3) {
+        targetYear--;
+      }
     }
 
     const targetMonthStr = `${targetYear}-${String(targetMonth).padStart(2, '0')}`;
@@ -221,20 +223,14 @@ function getSummary(monthParam) {
 
     // ── 讀 Expenses ───────────────────────────────────────
     const expensesSheet = getSpreadsheet().getSheetByName('Expenses');
-    const allExpenses = expensesSheet.getDataRange().getValues();
+    // 使用 getDisplayValues() 避免 GAS 自動轉 Date 物件產生的時區位移
+    const allExpenses = expensesSheet.getDataRange().getDisplayValues();
 
     let monthlyExpense = 0;
     const dailyItems = [];
     allExpenses.slice(1).forEach(row => {
       if (!row[0]) return;
-      // GAS 從Sheets讀回日期欄位時可能是Date物件（Sheets自動轉換），
-      // 需要統一格式化成 yyyy-MM-dd 才能比對
-      let dateStr;
-      if (row[0] instanceof Date) {
-        dateStr = Utilities.formatDate(row[0], 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss');
-      } else {
-        dateStr = String(row[0]);
-      }
+      let dateStr = String(row[0]).replace(/\//g, '-').trim();
       if (dateStr.startsWith(targetMonthStr)) {
         const amount = parseInt(row[2]) || 0;
         const category = row[3] || '';
@@ -248,25 +244,25 @@ function getSummary(monthParam) {
     // ── 組合訊息 ──────────────────────────────────────────
     const remaining = salary - fixedTotal - monthlyExpense;
     const fixedDetail = fixedItems.length > 0 ? `(${fixedItems.join(', ')})` : '';
-    const bonusLine = bonusTotal > 0 ? `\n  Bonus:  $${bonusTotal}` : '';
+    const bonusLine = bonusTotal > 0 ? `\n Bonus: $${bonusTotal}` : '';
 
     // 用 code block 避免 Discord Markdown 把格式搞亂
     let inner = `💰 Month ${targetMonth}\n`;
     if (budgetLimit > 0) {
       const spendable = budgetLimit - monthlyExpense;
-      inner += `Budget:        $${budgetLimit}\nLeft to spend: $${spendable}\n`;
+      inner += `Budget: $${budgetLimit}\nLeft to spend: $${spendable}\n`;
     }
     inner += `-------------------\n`;
-    inner += `Income:\n  Salary: $${salary}${bonusLine}\n`;
-    inner += `Expenses:\n  Fixed:  $${fixedTotal} ${fixedDetail}\n`;
-    inner += `  Daily:  $${monthlyExpense}\n`;
+    inner += `Income:\n Salary: $${salary}${bonusLine}\n`;
+    inner += `Expenses:\n Fixed: $${fixedTotal} ${fixedDetail}\n`;
+    inner += ` Daily: $${monthlyExpense}\n`;
     if (dailyItems.length > 0) {
       dailyItems.forEach(({ item, amount }) => {
-        inner += `    - ${item}: $${amount}\n`;
+        inner += ` - ${item}: $${amount}\n`;
       });
     }
     inner += `-------------------\n`;
-    inner += `Saved:  $${remaining}`;
+    inner += `Saved: $${remaining}`;
 
     return `\`\`\`\n${inner}\n\`\`\``;
 

@@ -18,11 +18,13 @@ Discord  →  Cloudflare Worker  →  Google Apps Script  →  Google Sheets
 
 | Command | Description |
 |---------|-------------|
-| `/支出 item:午餐 amount:120` | Record a daily expense |
+| `/支出 item:午餐 amount:120 [category] [date]` | Record a daily expense (auto-categorizes if omitted; supports backdating like `昨天` or `04-01`; replies with remaining budget, daily allowance, pacing alert & streak) |
+| `/無消費 [date]` | Log a $0 no-spend day to keep your streak alive and skip daily reminder |
+| `/撤銷` | Undo (delete) the last expense record |
 | `/收入 item:薪水 amount:50000` | Record income for this month |
 | `/固定 item:車貸 amount:14000` | Add / update a monthly fixed expense |
-| `/預算 amount:15000` | Set spending budget for this month |
-| `/統計` | View this month's summary |
+| `/預算 amount:15000` | Set spending budget for this month (auto-inherits previous month if unset) |
+| `/統計` | View this month's summary (including daily allowance & category breakdown) |
 | `/統計 month:3` | View summary for a specific month |
 
 ### Stats output format
@@ -62,13 +64,19 @@ Saved:  $21509
 2. Paste the contents of `gas/Code.gs`
 3. Go to **Project Settings → Script Properties**, add:
    ```
-   SHEET_ID = <your Google Sheets ID>
+   SHEET_ID            = <your Google Sheets ID>
+   DISCORD_WEBHOOK_URL = <your Discord Channel Webhook URL> (optional, for daily/weekly/monthly alerts)
    ```
-   > The Sheets ID is in the URL: `https://docs.google.com/spreadsheets/d/【HERE】/edit`
-4. **Deploy → New deployment → Web App**
+   > The Sheets ID is in the URL: `https://docs.google.com/spreadsheets/d/【HERE】/edit`  
+   > To get a Discord Webhook URL: Discord Channel **Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL**
+4. *(Optional — Scheduled Alerts)* In the GAS editor toolbar, select **`setupTriggers`** and click **Run** once to enable:
+   - **Daily 21:00**: Reminder if nothing logged today, or daily wrap-up if logged (`sendDailyReminder`)
+   - **Every Sunday 20:00**: Weekly spending digest & top 3 expenses (`sendWeeklyReport`)
+   - **1st of each month 09:00**: Last month's closing summary & new month reminder (`sendMonthlyReport`)
+5. **Deploy → New deployment → Web App**
    - Execute as: **Me**
    - Who has access: **Anyone**
-5. Copy the **Web App URL**
+6. Copy the **Web App URL**
 
 ---
 

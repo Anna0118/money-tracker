@@ -37,7 +37,7 @@ if (!TOKEN || !APPLICATION_ID) {
 const commands = [
     {
         name: '支出',
-        description: '記錄日常支出到 Google Sheets',
+        description: '記錄日常支出到 Google Sheets（即時回報預算與日均額度）',
         options: [
             {
                 name: 'item',
@@ -50,8 +50,46 @@ const commands = [
                 description: '金額（新台幣）',
                 type: 4, // INTEGER
                 required: true,
+                min_value: 1,
+            },
+            {
+                name: 'category',
+                description: '消費分類（不填將依項目關鍵字自動分類）',
+                type: 3, // STRING
+                required: false,
+                choices: [
+                    { name: '餐飲', value: '餐飲' },
+                    { name: '交通', value: '交通' },
+                    { name: '日用', value: '日用' },
+                    { name: '購物', value: '購物' },
+                    { name: '娛樂', value: '娛樂' },
+                    { name: '醫療', value: '醫療' },
+                    { name: '其他', value: '其他' },
+                ],
+            },
+            {
+                name: 'date',
+                description: '補記日期（例如：昨天、前天、04-01、2026-04-01，不填預設今天）',
+                type: 3, // STRING
+                required: false,
             },
         ],
+    },
+    {
+        name: '無消費',
+        description: '打卡今天沒有花錢（維持連續記帳天數，避免提醒漏記）',
+        options: [
+            {
+                name: 'date',
+                description: '補打卡日期（例如：昨天、04-01，不填預設今天）',
+                type: 3, // STRING
+                required: false,
+            },
+        ],
+    },
+    {
+        name: '撤銷',
+        description: '刪除最後一筆記帳紀錄（打錯金額或項目時使用）',
     },
     {
         name: '收入',

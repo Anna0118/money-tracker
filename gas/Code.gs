@@ -10,7 +10,7 @@
  *
  * 定時提醒安裝方式：
  *   在 GAS 編輯器上方選擇 `setupTriggers` 並執行一次，即可自動建立：
- *   - 每日 21:00~22:00：未記帳提醒 / 今日小結（sendDailyReminder）
+ *   - 每日 21:00~22:00：未記帳提醒，有記帳則不打擾（sendDailyReminder）
  *   - 每週日 20:00~21:00：每週消費週報（sendWeeklyReport）
  *   - 每月 1 日 09:00~10:00：上月結算 & 本月預算提醒（sendMonthlyReport）
  */
@@ -108,6 +108,9 @@ function handleCommand(interaction) {
       break;
     case '撤銷':
       message = undoLastExpense();
+      break;
+    case '小結':
+      message = getDailySummary();
       break;
     case '收入':
       message = addIncome(options['item'], options['amount']);
@@ -748,50 +751,78 @@ function getSummary(monthParam, explicitYear) {
   }
 }
 
+/**
+ * /小結 — 主動查詢今日消費小結、本月預算進度與連續記帳天數
+ */
+function getDailySummary() {
+  try {
+    const now = nowTaipei();
+    const todayStr = formatDateObjYMD(now);
+    const ss = getSpreadsheet();
+    const parsedRows = parseExpenseRows(ss.getSheetByName('Expenses').getDataRange().getDisplayValues());
+    const settingsData = ss.getSheetByName('Settings').getDataRange().getValues();
+
+    const todayRows = parsedRows.filter(r => r.ymd === todayStr && r.category !== '獎金');
+    const { streak } = calculateStreak(parsedRows, now);
+    const budgetText = buildBudgetFeedback(
+      now.getFullYear(),
+      now.getMonth() + 1,
+      0,
+      parsedRows,
+      settingsData,
+      now
+    );
+
+    if (todayRows.length === 0) {
+      const streakLine = streak > 0
+        ? `\n🔥 目前累積連續記帳 **${streak} 天**，今天記得維持！`
+        : '';
+      return `🌙 **今日小結（${todayStr}）**\n今天目前還沒有記帳紀錄（可用 \`/支出\` 記錄或 \`/無消費\` 打卡）${streakLine}\n${budgetText}`;
+    }
+
+    const todayExpenseRows = todayRows.filter(r => r.category !== '無消費');
+    if (todayExpenseRows.length === 0) {
+      return `🌙 **今日小結（${todayStr}）**\n今天是無消費日 🎉｜🔥 連續記帳 **${streak} 天**\n${budgetText}`;
+    }
+
+    const todayTotal = todayExpenseRows.reduce((sum, r) => sum + r.amount, 0);
+    const itemLines = todayExpenseRows
+      .map(r => `• ${r.item}：$${r.amount} \`[${r.category}]\``)
+      .join('\n');
+
+    return `🌙 **今日小結（${todayStr}）**\n今日共記 ${todayExpenseRows.length} 筆，支出 **$${todayTotal}**｜🔥 連續記帳 **${streak} 天**\n${itemLines}\n${budgetText}`;
+  } catch (e) {
+    return `❌ Query failed: ${e.message}`;
+  }
+}
+
 // ── Proactive Scheduled Notifications (GAS Triggers) ─────────
 
 /**
- * 每日 21:00 執行：未記帳提醒 或 今日小結
+ * 每日 21:00 執行：今天未記帳才提醒，已有記帳（含無消費打卡）則不通知
  */
 function sendDailyReminder() {
   const now = nowTaipei();
   const todayStr = formatDateObjYMD(now);
   const ss = getSpreadsheet();
   const parsedRows = parseExpenseRows(ss.getSheetByName('Expenses').getDataRange().getDisplayValues());
-  const settingsData = ss.getSheetByName('Settings').getDataRange().getValues();
 
   const todayRows = parsedRows.filter(r => r.ymd === todayStr && r.category !== '獎金');
-  const { streak } = calculateStreak(parsedRows, now);
-
-  if (todayRows.length === 0) {
-    const streakHint = streak > 0
-      ? `，維持你的 🔥 **${streak} 天連續記帳紀錄**`
-      : '';
-    const msg = [
-      '⏰ **每日記帳提醒**',
-      `今天（${todayStr}）還沒有記帳紀錄喔！`,
-      `有花錢的話請用 \`/支出\` 記錄；今天都沒花錢也可以用 \`/無消費\` 打卡${streakHint}。`,
-    ].join('\n');
-    postToDiscordWebhook(msg);
+  if (todayRows.length > 0) {
+    Logger.log(`✅ 今日（${todayStr}）已有 ${todayRows.length} 筆紀錄，略過提醒`);
     return;
   }
 
-  const todayExpenseRows = todayRows.filter(r => r.category !== '無消費');
-  const todayTotal = todayExpenseRows.reduce((sum, r) => sum + r.amount, 0);
-  const budgetText = buildBudgetFeedback(
-    now.getFullYear(),
-    now.getMonth() + 1,
-    0,
-    parsedRows,
-    settingsData,
-    now
-  );
-
-  const summaryHeader = todayExpenseRows.length === 0
-    ? `🌙 **今日小結（${todayStr}）**\n今天是無消費日 🎉｜🔥 連續記帳 **${streak} 天**`
-    : `🌙 **今日小結（${todayStr}）**\n今日共記 ${todayExpenseRows.length} 筆，支出 **$${todayTotal}**｜🔥 連續記帳 **${streak} 天**`;
-
-  postToDiscordWebhook(`${summaryHeader}\n${budgetText}`);
+  const { streak } = calculateStreak(parsedRows, now);
+  const streakHint = streak > 0
+    ? `，維持你的 🔥 **${streak} 天連續記帳紀錄**`
+    : '';
+  const msg = [
+    '⏰ **每日記帳提醒**',
+    `今天（${todayStr}）還沒有記帳紀錄喔！`,
+    `有花錢的話請用 \`/支出\` 記錄；今天都沒花錢也可以用 \`/無消費\` 打卡${streakHint}。`,
+  ].join('\n');
+  postToDiscordWebhook(msg);
 }
 
 /**

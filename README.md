@@ -1,4 +1,4 @@
-# Money Tracker 💰
+ # Money Tracker 💰
 
 Personal expense tracking bot via **Discord Slash Commands** → **Google Sheets**.  
 100% free. No server required.
@@ -21,6 +21,7 @@ Discord  →  Cloudflare Worker  →  Google Apps Script  →  Google Sheets
 | `/支出 item:午餐 amount:120 [category] [date]` | Record a daily expense (auto-categorizes if omitted; supports backdating like `昨天` or `04-01`; replies with remaining budget, daily allowance, pacing alert & streak) |
 | `/無消費 [date]` | Log a $0 no-spend day to keep your streak alive and skip daily reminder |
 | `/撤銷` | Undo (delete) the last expense record |
+| `/小結` | View today's spending summary, remaining budget & streak |
 | `/收入 item:薪水 amount:50000` | Record income for this month |
 | `/固定 item:車貸 amount:14000` | Add / update a monthly fixed expense |
 | `/預算 amount:15000` | Set spending budget for this month (auto-inherits previous month if unset) |
@@ -70,7 +71,7 @@ Saved:  $21509
    > The Sheets ID is in the URL: `https://docs.google.com/spreadsheets/d/【HERE】/edit`  
    > To get a Discord Webhook URL: Discord Channel **Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL**
 4. *(Optional — Scheduled Alerts)* In the GAS editor toolbar, select **`setupTriggers`** and click **Run** once to enable:
-   - **Daily 21:00**: Reminder if nothing logged today, or daily wrap-up if logged (`sendDailyReminder`)
+   - **Daily 21:00**: Reminder only if nothing logged today (`sendDailyReminder`)
    - **Every Sunday 20:00**: Weekly spending digest & top 3 expenses (`sendWeeklyReport`)
    - **1st of each month 09:00**: Last month's closing summary & new month reminder (`sendMonthlyReport`)
 5. **Deploy → New deployment → Web App**

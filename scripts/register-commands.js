@@ -92,6 +92,10 @@ const commands = [
         description: '刪除最後一筆記帳紀錄（打錯金額或項目時使用）',
     },
     {
+        name: '小結',
+        description: '查看今日消費小結、本月剩餘預算與連續記帳天數',
+    },
+    {
         name: '收入',
         description: '記錄本月收入（薪水、獎金等）',
         options: [
